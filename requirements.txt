@@ -1,0 +1,8 @@
+# Violet Evergarden — runtime dependencies
+# The 24/7 voice channel (VOICE_CHANNEL_ID) needs PyNaCl, and from discord.py 2.7 also the DAVE package "davey".
+# discord.py[voice] pulls them in; they are listed explicitly so the install never depends on how that extra resolves.
+discord.py[voice]>=2.7,<3
+PyNaCl>=1.5
+davey
+aiohttp>=3.9
+python-dotenv>=1.0

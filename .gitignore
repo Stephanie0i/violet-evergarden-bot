@@ -1,0 +1,20 @@
+# secrets and live data: never commit these
+.env
+.env.*
+!.env.example
+data/
+*.PRIVATE.env
+
+# python
+.venv/
+venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.mypy_cache/
+
+# editors and OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
