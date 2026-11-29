@@ -7,18 +7,6 @@ from ..config import ServerSettings
 from .ui import fill
 
 
-def welcome_voice_channel(server: ServerSettings, theme_choice: str = "") -> int | None:
-    """Which voice room the welcome card points at, or None for no voice line.
-
-    The theme (edited with /theme) wins over the .env setting. 'off' hides the line, a channel ID chooses another room,
-    and anything else falls back to the bot's own 24/7 room.
-    """
-    choice = (theme_choice or server.welcome_voice or "").strip().lower()
-    if choice == "off":
-        return None
-    return int(choice) if choice.isdigit() else server.voice_channel_id
-
-
 PLAIN_WELCOME = "Welcome to {server}, {user}. We are so glad you found us."
 
 
@@ -40,9 +28,8 @@ def build_welcome_embed(theme, server: ServerSettings, *, mention: str, display_
     lines = []
     if server.verification_channel_id:
         lines.append(f"> 📮 Write your letter of introduction in {verify}")
-    voice = welcome_voice_channel(server, t.welcome_voice)
-    if voice:
-        lines.append(f"> 🔊 Visit <#{voice}> once the doors open")
+    if server.voice_channel_id:
+        lines.append(f"> 🔊 Visit <#{server.voice_channel_id}> once the doors open")
     lines.append("> 🌸 Be kind — every word is a letter someone will read")
 
     embed = theme.embed("primary", title=fill(t.welcome_title, values), description=f"{body}\n\n" + "\n".join(lines) + t.signature)

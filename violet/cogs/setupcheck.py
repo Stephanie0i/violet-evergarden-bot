@@ -34,7 +34,7 @@ class SetupCheckCog(commands.Cog):
 
     def gather(self, guild: discord.Guild) -> dict[str, list[Check]]:
         bot, s = self.bot, self.bot.settings
-        sv, me = s.server, guild.me
+        sv, me = bot.server_settings(guild.id), guild.me
         gp = me.guild_permissions
         groups: dict[str, list[Check]] = {}
 
@@ -54,7 +54,8 @@ class SetupCheckCog(commands.Cog):
         groups["⚙️ Basics"] = basics
 
         groups["📣 Channels"] = [
-            self._channel(guild, "Staff log", s.mod_log_channel_id),
+            self._channel(guild, "Staff log (moderation)", s.mod_log_channel_id),
+            self._channel(guild, "Bot log (failed replies, errors)", s.log_channel_id),
             self._channel(guild, "Welcome", sv.welcome_channel_id),
             self._channel(guild, "Verification portal", sv.verification_channel_id),
             self._channel(guild, "Verification review", sv.admin_review_channel_id),

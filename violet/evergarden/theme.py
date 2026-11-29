@@ -1,4 +1,4 @@
-"""The server-care look: colors, brand, banner, texts. Saved in data/theme.json.
+"""The server-care look: colors, brand, banner, texts. Saved in data/theme.json (same format Evergarden used).
 
 Nothing here needs staff to edit code: `ThemeStore.update()` is what a theme panel calls. Until something is saved,
 the defaults come from the environment settings.
@@ -47,7 +47,6 @@ class Theme:
     welcome_title: str = ""
     welcome_description: str = ""
     welcome_gif_url: str = ""
-    welcome_voice: str = ""
     verification_title: str = ""
     verification_description: str = ""
     verification_button_label: str = ""
@@ -122,7 +121,6 @@ class ThemeStore:
             welcome_title=s.welcome_title,
             welcome_description=s.welcome_description,
             welcome_gif_url=s.welcome_gif_url,
-            welcome_voice=s.welcome_voice,
             verification_title=s.verification_portal_title,
             verification_description=s.verification_portal_desc,
             verification_button_label=s.verification_btn_label,
@@ -158,7 +156,6 @@ class ThemeStore:
             welcome_title=str(welcome.get("title", t.welcome_title)),
             welcome_description=str(welcome.get("description", t.welcome_description)),
             welcome_gif_url=str(welcome.get("gifUrl", t.welcome_gif_url)),
-            welcome_voice=str(welcome.get("voiceChannel", t.welcome_voice)).strip().lower(),
             verification_title=str(verification.get("title", t.verification_title)),
             verification_description=str(verification.get("description", t.verification_description)),
             verification_button_label=str(verification.get("buttonLabel", t.verification_button_label)),

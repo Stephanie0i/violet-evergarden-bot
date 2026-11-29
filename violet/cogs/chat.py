@@ -9,7 +9,7 @@ import discord
 from discord.ext import commands
 
 from ..mood import read as read_mood
-from ..address import Detector, FollowupTracker, match_remember, match_remind, match_teach, quick_reply, wants_letter
+from ..address import Detector, FollowupTracker, classify_closer, match_not_you, match_remember, match_remind, match_teach, quick_reply, wants_letter
 from ..notebook import teach_reply
 from ..responder import ChatRequest, Reply
 from ..utils import neutralize_mentions, strip_bot_mention, truncate
@@ -18,6 +18,7 @@ from ..vision import pick_images
 
 log = logging.getLogger("violet.chat")
 NO_MENTIONS = discord.AllowedMentions.none()
+NOT_TALKING_TO_YOU_SECONDS = 900  # how long her automatic follow-ups stay off after "I'm not talking to you"
 
 
 class _NoReading:
@@ -65,7 +66,10 @@ class ChatCog(commands.Cog):
                 return Addressed(cleaned, "name")
 
         others_mentioned = any(u.id != me.id and not u.bot for u in m.mentions)
+        # A Discord reply to someone else is part of THEIR conversation, not a message for her.
+        replying_to_other = m.reference is not None and not (isinstance(ref, discord.Message) and ref.author.id == me.id)
         if (
+            not replying_to_other and
             settings.enable_message_content
             and rt.get("followups")
             and not others_mentioned
@@ -88,11 +92,26 @@ class ChatCog(commands.Cog):
             return
         if m.guild is not None:
             self.followups.note_message(m.channel.id, m.author.id)  # someone else speaking ends a one-to-one stretch
+            if match_not_you(m.content or ""):
+                # "machi m3ak" / "I'm not talking to you": stay out of it. No reply, no explanation, no apology.
+                # Calling her by name or replying to her message still works; only the automatic follow-ups pause.
+                self.followups.block(m.channel.id, m.author.id, NOT_TALKING_TO_YOU_SECONDS)
+                return
         decision = self.decide(m)
         if decision is None:
+            await self._maybe_social_followup(m)
             return
 
         speaker = m.author.display_name
+        if m.guild is not None and getattr(self.bot, "member_memory", None) is not None:
+            learned = self.bot.member_memory
+            if learned.is_silenced(m.guild.id, m.author.id):
+                if learned.should_silence(decision.text):
+                    return
+                learned.clear_silence(m.guild.id, m.author.id)  # a fresh, non-stop direct address reopens contact
+            elif learned.should_silence(decision.text):
+                if learned.note_stop_request(m.guild.id, m.author.id):
+                    return  # repeated request: no final message, no further initiation
         text = decision.text.strip()
         images = list(pick_images(m.attachments))
         ref = m.reference.resolved if m.reference else None
@@ -107,7 +126,19 @@ class ChatCog(commands.Cog):
         if not text and not images:
             await self._say(m, quick_reply("hello", speaker) or "I am here.", decision)
             return
-        instant = quick_reply(text, speaker)
+        closer = classify_closer(text) if not images else None
+        if closer == "laugh":
+            bot.usage.record("chat:ack")
+            return  # "hhh" / "lol" / 😂: nothing to answer, nothing to add
+        if closer == "ack":
+            # "saha" / "ma3lich" / "ok": the exchange is finished. No reply, no question; a small reaction shows she saw it.
+            bot.usage.record("chat:ack")
+            try:
+                await m.add_reaction("👍")
+            except discord.HTTPException:
+                pass
+            return
+        instant = quick_reply(text, speaker) or (quick_reply("choukran", speaker) if closer == "thanks" else None)
         if instant:
             bot.usage.record("chat:quick")
             await self._say(m, instant, decision)
@@ -157,6 +188,7 @@ class ChatCog(commands.Cog):
             speaker=speaker,
             text=truncate(text, 1500),
             guild_name=m.guild.name if m.guild else "",
+            guild_id=m.guild.id if m.guild else 0,
             channel_name=getattr(m.channel, "name", "") or "",
             images=tuple(images),
             reply_context=reply_context,
@@ -165,9 +197,48 @@ class ChatCog(commands.Cog):
         async with m.channel.typing():
             reply = await responder.converse(request)
         await self._send(m, reply, request)
+        if not reply.ok:
+            try:
+                await bot.botlog.failed_reply(
+                    kind=reply.error_key or "unexpected", detail=reply.detail, provider=reply.provider,
+                    guild=request.guild_name, channel=request.channel_name, member=speaker, member_id=m.author.id, message=text,
+                )
+            except Exception:
+                pass  # logging must never break a reply
         if reply.ok:
             bot.usage.record("chat:ai")
             self.followups.note_reply(m.channel.id, m.author.id)
+            if m.guild is not None and getattr(bot, "member_memory", None) is not None:
+                assistant_text = reply.text or (reply.embed.description if reply.embed else "")
+                await responder.learn_member_context(request, assistant_text or "")
+
+    async def _maybe_social_followup(self, m: discord.Message) -> None:
+        """One restrained follow-up when a member independently returns to a known open topic."""
+        if m.guild is None or m.author.bot or not (m.content or "").strip():
+            return
+        learned = getattr(self.bot, "member_memory", None)
+        if learned is None or learned.is_silenced(m.guild.id, m.author.id):
+            return
+        if not self.bot.runtime.channel_allowed(m.channel.id):
+            return
+        if self.followups.is_blocked(m.channel.id, m.author.id) or m.reference is not None:
+            return  # they asked her to stay out, or this is a reply inside someone else's conversation
+        if any(u.id != (self.bot.user.id if self.bot.user else 0) and not u.bot for u in m.mentions):
+            return  # they are talking to another member
+        topic = learned.match_followup(m.guild.id, m.author.id, m.content)
+        if not topic:
+            return
+        prompt = (
+            "You are Violet, reserved and selective. A member has independently returned to a subject "
+            "they previously left unresolved. Make one brief, natural acknowledgement or ask whether "
+            "they want to continue. Do not sound like a notification, do not claim details not supplied, "
+            "and do not force a question if it would be awkward. Match the member's language."
+        )
+        message = f"Known open topic: {topic}\nTheir current message: {truncate(m.content, 500)}"
+        answer = await self.bot.responder.write(prompt, message, max_tokens=90)
+        if answer:
+            await m.channel.send(neutralize_mentions(truncate(answer, 450)), allowed_mentions=NO_MENTIONS)
+            learned.mark_social_followup(m.guild.id, m.author.id)
 
     # ------------------------------------------------------------------ sending
     async def _say(self, m: discord.Message, text: str, decision: Addressed) -> None:

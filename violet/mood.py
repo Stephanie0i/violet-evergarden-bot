@@ -38,6 +38,11 @@ _RULES: tuple[tuple[str, re.Pattern, str], ...] = (
         "services right now. Do not diagnose, do not promise to fix it, do not pretend to replace people. Keep it short and human.",
     ),
     (
+        "banter",
+        _p(r"(?:(?:stupid|dumb|useless|idiot)\s+(?:bot|ai|violet)|you\s+(?:suck|are\s+useless))\s*(?:lol|lmao|😂|🤣|هههه+)|يا\s+(?:غبية|غبي|حمار)\s*(?:هههه|😂|🤣)|بوت\s+غبي\s*(?:هههه|😂|🤣)"),
+        "This may be playful teasing, not hostility. If the relationship and tone support it, answer with concise dry banter. Do not target vulnerabilities. If unsure, stay neutral rather than escalating.",
+    ),
+    (
         "rude",
         _p(
             r"shut\s+up|stupid\s+(?:bot|ai)|dumb\s+(?:bot|ai)|trash\s+(?:bot|ai)|useless\s+(?:bot|ai)|you\s+(?:suck|are\s+useless|are\s+stupid|are\s+dumb)|"
@@ -46,6 +51,11 @@ _RULES: tuple[tuple[str, re.Pattern, str], ...] = (
         ),
         "They are being rude or provoking. Stay calm and unbothered, keep it brief, no lecture and no sulking. If it helps, one light clear "
         "boundary, and still offer help if they actually need something.",
+    ),
+    (
+        "self_deprecation",
+        _p(r"\b(?:i'?m|i\s+am)\s+(?:a\s+)?(?:failure|useless|worthless|stupid|an\s+idiot)\b|\b(?:i\s+always\s+)?(?:fail\s+at\s+everything|mess\s+everything\s+up)\b|(?:انا|راني)\s+(?:فاشل|فاشلة|غبي|غبية|ما\s+نسواش)|كل\s+مرة\s+نفشل"),
+        "They are speaking harshly about themselves, but this alone does not prove a crisis. Do not agree or give a motivational speech. Ask one brief contextual question if the reason is unclear, then respond to the actual situation. If other signs suggest real danger or hopelessness, treat it as distress.",
     ),
     (
         "vent",
@@ -57,7 +67,7 @@ _RULES: tuple[tuple[str, re.Pattern, str], ...] = (
             r"يوم\s+(?:سيء|سيئ|زفت)|(?:محتاج|محتاجة)\s+(?:أفضفض|افضفض)"
         ),
         "They seem to be having a hard time and may want to be heard more than fixed. Acknowledge the specific thing first in one real "
-        "sentence. Offer help only after that, or gently ask what happened. No pep talk, no list of tips.",
+        "sentence. Offer help only if they seem to want it. Do not interrogate, no pep talk, no list of tips.",
     ),
     (
         "stuck",
@@ -76,7 +86,7 @@ _RULES: tuple[tuple[str, re.Pattern, str], ...] = (
             r"(?:got|bought|built|have)\s+(?:a\s+|my\s+|the\s+)?new\s+(?:pc|setup|rig|gpu|phone|job)\b|got\s+(?:the|a)\s+job|got\s+promoted|got\s+accepted|graduated|"
             r"فزت|نجحت|(?:اشتريت|اشتريتُ)\s+\S+|بنيت\s+جهاز|خلصت\s+(?:اللعبة|المرحلة)|تخرجت|حصلت\s+على\s+(?:وظيفة|شغل)"
         ),
-        "They seem to be sharing good news. Be properly, specifically happy about the detail they gave, and ask one curious follow-up.",
+        "They seem to be sharing good news. Acknowledge the specific detail in one short, genuine sentence. No exclamation marks, no forced follow-up question.",
     ),
     (
         "decide",

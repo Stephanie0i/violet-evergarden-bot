@@ -225,12 +225,13 @@ class LookupTests(ResponderCase):
 
     async def test_lookups_switched_off(self):
         look = FakeLookups(results={"steam": "S"})
-        r = self.build({"/chat": chat_ok(self.ASK)}, lookups=look)
+        r = self.build({"/chat": [chat_ok(self.ASK), chat_ok("Plain answer.")]}, lookups=look)
         r.runtime.set("lookups", False)
         reply = await r.converse(self.say())
-        self.assertEqual(look.calls, [])
-        self.assertEqual(self.session.count("/chat"), 1)  # no second round
+        self.assertEqual(look.calls, [])  # nothing was looked up
+        self.assertEqual(self.session.count("/chat"), 2)  # one polite retry asking for plain text, never a lookup round
         self.assertNotIn("{", reply.text)
+        self.assertIn("Plain answer.", reply.text)  # the member gets an answer, not an error
 
     async def test_prompt_lists_sources_only_when_enabled(self):
         r = self.build({"/chat": chat_ok("ok")}, lookups=FakeLookups(sources=("steam", "anime")))

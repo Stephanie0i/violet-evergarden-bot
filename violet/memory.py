@@ -47,3 +47,10 @@ class ConversationMemory:
 
     def clear(self, key: Hashable) -> bool:
         return self._data.pop(key, None) is not None
+
+    def clear_user(self, user_id: int) -> int:
+        """Clear every in-memory conversation key belonging to one user."""
+        keys = [key for key in self._data if isinstance(key, tuple) and len(key) >= 2 and key[1] == user_id]
+        for key in keys:
+            self._data.pop(key, None)
+        return len(keys)

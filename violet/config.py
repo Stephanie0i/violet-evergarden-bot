@@ -179,7 +179,6 @@ class ServerSettings:
     )
     welcome_gif_url: str = ""
     welcome_show_member_count: bool = True
-    welcome_voice: str = ""  # "" = point at the 24/7 voice room, a channel ID = another room, "off" = no voice line
 
     # --- moderation ---
     enable_anti_invite: bool = True
@@ -217,12 +216,6 @@ class ServerSettings:
     @property
     def review_channel_for_roles(self) -> int | None:
         return self.role_review_channel_id or self.admin_review_channel_id
-
-
-def _welcome_voice(raw: str) -> str:
-    """Keep only a channel ID or the word off; anything else means 'use the default'."""
-    value = (raw or "").strip().strip("\"'").lower()
-    return value if value == "off" or value.isdigit() else ""
 
 
 def parse_escalation(text: str, default: tuple[tuple[int, int], ...]) -> tuple[tuple[int, int], ...]:
@@ -276,7 +269,6 @@ def load_server_settings() -> ServerSettings:
         welcome_description=text("WELCOME_DESCRIPTION", d.welcome_description),
         welcome_gif_url=os.getenv("WELCOME_GIF_URL", "").strip(),
         welcome_show_member_count=_bool("WELCOME_SHOW_MEMBER_COUNT", d.welcome_show_member_count),
-        welcome_voice=_welcome_voice(os.getenv("WELCOME_VOICE_CHANNEL_ID", "")),
         enable_anti_invite=_bool("ENABLE_ANTI_INVITE", d.enable_anti_invite),
         blocked_keywords=_words("BLOCKED_KEYWORDS", ",".join(d.blocked_keywords)),
         mod_dm_enabled=_bool("MOD_DM_ENABLED", d.mod_dm_enabled),
@@ -314,7 +306,8 @@ class Settings:
     allow_dms: bool
     name_aliases: tuple[str, ...]  # words that address her in chat, e.g. "Violet, ..."
     followup_seconds: int  # how long a back-and-forth continues without repeating her name
-    mod_log_channel_id: int | None  # where reported letters are sent for staff
+    mod_log_channel_id: int | None  # staff/moderation log (MOD_LOG_CHANNEL_ID); also where reported letters go
+    log_channel_id: int | None  # plain bot log: failed replies, errors, startup (LOG_CHANNEL_ID)
 
     # --- Language services ---
     providers: tuple[ProviderSpec, ...]
@@ -357,6 +350,7 @@ def load_settings() -> Settings:
 
     guild_raw = os.getenv("GUILD_ID", "").strip()
     mod_raw = os.getenv("MOD_LOG_CHANNEL_ID", "").strip()
+    log_raw = os.getenv("LOG_CHANNEL_ID", "").strip()
     sync_mode = os.getenv("SYNC_COMMANDS", "auto").strip().lower()
     if sync_mode not in {"auto", "always", "never"}:
         sync_mode = "auto"
@@ -371,6 +365,7 @@ def load_settings() -> Settings:
         name_aliases=_words("NAME_ALIASES", "Violet,فيوليت"),
         followup_seconds=_int("FOLLOWUP_SECONDS", 150, minimum=0),
         mod_log_channel_id=int(mod_raw) if mod_raw.isdigit() else None,
+        log_channel_id=int(log_raw) if log_raw.isdigit() else None,
         providers=build_providers(),
         llm_timeout=_float("LLM_TIMEOUT_SECONDS", 45.0, minimum=5.0),
         llm_max_tokens=_int("LLM_MAX_TOKENS", 1200, minimum=100),

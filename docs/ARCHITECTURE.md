@@ -38,11 +38,14 @@ Discord message
 | `bot.py` | the bot: lean intents, one shared HTTP session, safe command sync, global error handling |
 | `config.py` | all settings, read once from the environment (or `.env`) |
 | `persona.py` | her voice: system prompts, instant replies, errors, statuses, weekly letter, birthday wishes |
-| `address.py` | when a message is meant for her, and the small things she answers without any AI |
+| `address.py` | when a message is meant for her (name, reply, follow-up window, "I'm not talking to you"), the small things she answers without any AI, and conversation closers (`saha`, `ok`, laughter) |
 | `mood.py` | cheap pattern read of what a message wants (vent, celebrate, bored, decide, rude, distress ...) |
 | `responder.py` | guard → memory → language service → reply |
-| `llm.py` | one client per provider plus a failover chain |
+| `llm.py` | one client per provider plus a failover chain that **races** a slow provider against the next one (first answer wins, loser cancelled) |
 | `limits.py` | fair-use protection for free AI quotas |
+| `member_memory.py` · `dialect_learning.py` · `dialect_reference.py` | what she gradually learns about a member and about Algerian expressions, scoped per server and per member, inspectable and erasable with `/memory` |
+| `visual_search.py` | the `/explain` pipeline: AniList (anime, manga, characters), Wikipedia and Wikimedia Commons, with spelling variants and strict matching |
+| `guild_setup.py` | per-server channel and role choices saved by `/setup` |
 | `memory.py` · `profiles.py` · `notebook.py` · `memorybook.py` | short-lived chat memory, opt-in profiles, community dictionary, saved ⭐ moments |
 | `letters.py` · `letters_ui.py` | ghostwritten letters, envelopes, the letterbox |
 | `reminders.py` · `gamenights.py` · `timeparse.py` | reminders as letters, game-night sign-ups, human durations |
@@ -59,7 +62,7 @@ Discord message
 | `verification.py` · `verification_ui.py` | review cards, portal, form, Approve / Reject |
 | `roles.py` · `roles_ui.py` | the one requestable role, request form, review, `/roles` setup |
 | `welcome.py` · `theme.py` · `theme_ui.py` | welcome card, live-editable look, the `/theme` studio |
-| `panel_ui.py` · `modlog.py` | the `/admin` panel, the staff log |
+| `panel_ui.py` · `modlog.py` · `botlog.py` | the `/admin` panel, the staff log, and the plain bot log (deduplicated, rate-limited, never raises) |
 | `voice.py` | the 24/7 voice keeper (no Discord inside: it talks to an adapter) |
 | `engage.py` · `engage_ui.py` | polls and giveaways: rules and stores, then cards and buttons |
 | `birthdays.py` · `backup.py` · `usage.py` · `doctor.py` | birthday dates, rotating zip backups, command counters, the `/setup-check` judge |

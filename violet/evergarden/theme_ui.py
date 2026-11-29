@@ -179,20 +179,13 @@ class BrandingModal(_ThemeModal):
         self.footer = _text("Extra footer text (optional)", t.footer_text, max_length=80, required=False)
         self.wtitle = _text("Welcome title", t.welcome_title, max_length=100)
         self.wdesc = _text("Welcome text: {user} {server} {verify}", t.welcome_description, max_length=800, paragraph=True)
-        self.wvoice = _text("Voice room on the card: ID, or off", t.welcome_voice, max_length=25, required=False, placeholder="blank = my 24/7 room · a channel ID · off = hide the line")
-        for item in (self.brand, self.footer, self.wtitle, self.wdesc, self.wvoice):
+        for item in (self.brand, self.footer, self.wtitle, self.wdesc):
             self.add_item(item)
 
     async def on_submit(self, interaction: discord.Interaction) -> None:
-        voice = self.wvoice.value.strip().strip("<#>").lower()
-        if voice and voice != "off":
-            channel = interaction.guild.get_channel(int(voice)) if voice.isdigit() and interaction.guild else None
-            if not isinstance(channel, (discord.VoiceChannel, discord.StageChannel)):
-                await self.fail(interaction, "The voice room must be the **ID of a voice channel** in this server, `off`, or empty.")
-                return
         self.bot.theme.update({
             "brandName": self.brand.value.strip() or "Violet Evergarden", "footerText": self.footer.value.strip(),
-            "welcome": {"title": self.wtitle.value.strip(), "description": self.wdesc.value.strip(), "voiceChannel": voice},
+            "welcome": {"title": self.wtitle.value.strip(), "description": self.wdesc.value.strip()},
         })
         await _log(self.bot, interaction.user.id, "Branding & welcome text changed")
         await self.view.show(interaction, ("success", "✅ Branding and welcome message updated."))

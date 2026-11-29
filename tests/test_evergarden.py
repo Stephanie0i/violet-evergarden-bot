@@ -17,7 +17,7 @@ from violet.evergarden.roles import PENDING_TTL_SECONDS, RoleRequests, role_prob
 from violet.evergarden.theme import ThemeStore, is_hex_color, is_http_url, is_valid_emoji, normalize_hex
 from violet.evergarden.ui import fill, format_span, parse_duration, stamp
 from violet.evergarden.voice import MAX_RETRY, VoiceKeeper
-from violet.evergarden.welcome import build_welcome_embed, welcome_voice_channel
+from violet.evergarden.welcome import build_welcome_embed
 from violet.store import JsonStore
 
 
@@ -281,7 +281,7 @@ class Theme(unittest.TestCase):
     def test_embed_uses_theme_color_and_footer(self):
         with tempfile.TemporaryDirectory() as tmp:
             e = self.make(tmp).embed("danger", title="T", description="D")
-            self.assertEqual((e.title, e.description, e.color), ("T", "D", int("D96C7B", 16)))
+            self.assertEqual((e.title, e.description, int(e.color.value)), ("T", "D", int("D96C7B", 16)))
             self.assertEqual(e.footer.text, "Violet Evergarden • Auto Memory Doll Service")
 
     def test_validators(self):
@@ -323,32 +323,6 @@ class Welcome(unittest.TestCase):
         self.assertIn("Visit <#99>", e.description)
         self.assertIn("letter of introduction in <#77>", e.description)
 
-    def test_the_voice_room_can_be_another_room_or_hidden(self):
-        self.assertEqual(welcome_voice_channel(ServerSettings(voice_channel_id=99)), 99)  # default: the 24/7 room
-        self.assertEqual(welcome_voice_channel(ServerSettings(voice_channel_id=99, welcome_voice="123")), 123)  # .env: another room
-        self.assertIsNone(welcome_voice_channel(ServerSettings(voice_channel_id=99, welcome_voice="off")))  # .env: hidden
-        self.assertEqual(welcome_voice_channel(ServerSettings(voice_channel_id=99, welcome_voice="123"), "456"), 456)  # /theme wins over .env
-        self.assertIsNone(welcome_voice_channel(ServerSettings(voice_channel_id=99, welcome_voice="123"), "OFF"))
-        self.assertEqual(welcome_voice_channel(ServerSettings(voice_channel_id=99), "not-a-number"), 99)  # junk is ignored
-        self.assertIsNone(welcome_voice_channel(ServerSettings()))  # no 24/7 room and nothing chosen: no line
-
-    def test_card_uses_the_chosen_room_and_the_theme_can_change_it_live(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            s = ServerSettings(voice_channel_id=99)
-            theme = ThemeStore(s, store=store(tmp, "theme.json"))
-            build = lambda: build_welcome_embed(theme, s, mention="<@5>", display_name="Rin", avatar_url="http://a/b.png", guild_name="G", member_count=1).description  # noqa: E731
-            self.assertIn("Visit <#99>", build())
-            theme.update({"welcome": {"voiceChannel": "456"}})
-            self.assertIn("Visit <#456>", build())
-            theme.update({"welcome": {"voiceChannel": "off"}})
-            self.assertNotIn("Visit", build())
-            self.assertEqual(ThemeStore(s, store=store(tmp, "theme.json")).current.welcome_voice, "off")  # survives a restart
-            theme.update({"welcome": {"voiceChannel": ""}})
-            self.assertIn("Visit <#99>", build())  # empty = back to the default
-
-    def test_env_value_is_cleaned(self):
-        from violet.config import _welcome_voice
-        self.assertEqual([_welcome_voice(x) for x in ("", " OFF ", "123456", '"789"', "abc", "12 34")], ["", "off", "123456", "789", "", ""])
 
     def test_custom_text_keeps_the_verify_fallback(self):
         e = self.build(welcome_description="Hello {user}! Go to {verify}.")

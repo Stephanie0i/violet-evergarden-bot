@@ -25,13 +25,13 @@ def _notice(bot: "VioletBot", kind: str, text: str) -> discord.Embed:
 
 
 def problem(bot: "VioletBot", guild: discord.Guild, role: discord.Role) -> str | None:
-    s = bot.settings.server
+    s = bot.server_settings(guild.id)
     protected = {i for i in (s.verified_role_id, s.unverified_role_id) if i}
     return role_problem(role, guild_id=guild.id, protected_ids=protected, bot_top=guild.me.top_role.position)
 
 
 def the_role(bot: "VioletBot", guild: discord.Guild) -> discord.Role | None:
-    """The one requestable role (e.g. "Beta Tester"), or None when none is set or it is no longer safe to offer."""
+    """The one requestable role (e.g. "Premonitions"), or None when none is set or it is no longer safe to offer."""
     role_id = bot.role_requests.role_id
     role = guild.get_role(role_id) if role_id else None
     return role if role is not None and problem(bot, guild, role) is None else None

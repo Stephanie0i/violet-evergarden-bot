@@ -37,7 +37,9 @@
 - **Ghostwrites letters** for people who find the words hard, sealed in an envelope and delivered to a friend or kept in a letterbox.
 - **Helps with games, PCs and phones**: troubleshooting plans, screenshots, release news, with live facts from free public sources (Steam, AniList, Wikipedia) and optional web search.
 - **Community life**: game nights with a waitlist, reminders written as letters to your future self, a weekly letter with a theme and a question, a ⭐ Memory Book of saved moments, a community dictionary, birthdays, polls and giveaways.
-- **Multi-provider AI with automatic failover**: Gemini, Groq, NVIDIA, OpenRouter, or any OpenAI-compatible service.
+- **Understands how Algerians write**: Darija in Arabic script, Arabizi, French, English and mixes of them. She replies in the language of the *current* message, knows that a bare `saha`, `ma3lich`, `mli7` or `ok` ends a conversation (and stays quiet), answers *assalamu alaykum* properly, and learns new expressions from members, kept per server and per member until confirmed.
+- **`/explain`**: a short explanation with a photo for a manga, anime, character, film, PC part or phone. Category is optional; she tolerates spelling by ear (*chi no wadadhi*), avoids spoilers, and links the source (AniList, Wikipedia, Wikimedia Commons).
+- **Multi-provider AI with automatic failover and racing**: Gemini, Groq, NVIDIA, OpenRouter, or any OpenAI-compatible service. If one service is merely *slow*, the next is asked in parallel and the first answer wins (`LLM_HEDGE_SECONDS`).
 
 </td>
 <td width="50%" valign="top">
@@ -49,7 +51,8 @@
 - **Moderation panel** (`/admin`): warn, timeout, kick, ban, unban, clear messages, with hierarchy checks.
 - **Auto-moderation**: invites, blocked words, floods, repeats, mass pings, raid alerts, and warnings that escalate.
 - **24/7 voice channel** with a self-healing reconnect.
-- **Staff log, daily backups, a `/setup-check` doctor** and usage counters so you can see what is actually used.
+- **Interactive `/setup`** for channels and the Verified / Unverified roles, built on the same checks as the `/setup-check` doctor.
+- **Two logs**: a staff/moderation log, and a plain bot log (`LOG_CHANNEL_ID`) for failed replies, `/explain` misses and unexpected errors. Daily backups and usage counters too.
 
 </td>
 </tr>
@@ -61,7 +64,7 @@ Most bots answer the words. Violet tries to answer the *person*. Her prompt teac
 
 | You say | She notices | Roughly how she answers *(illustrative)* |
 |---|---|---|
-| "I finally built my first PC!" | good news | Gets properly excited about the detail, asks if it booted first try |
+| "I finally built my first PC!" | good news | Acknowledges the specific detail in one short sentence, no forced follow-up question |
 | "ugh, it keeps crashing on startup" | frustration | One line of sympathy, then the most likely fix |
 | "I'm so tired today" | needs to be heard | Acknowledges the specific thing before offering anything |
 | "i'm bored" | wants company | Offers one concrete idea: a would-you-rather, a game, a tiny quiz |
@@ -69,7 +72,7 @@ Most bots answer the words. Violet tries to answer the *person*. Her prompt teac
 | "are you real?" | curious about her | Honest that she is an AI, playful about it |
 | anything that sounds like real distress | **serious** | Drops the jokes, stays gentle and direct, points toward people who can help |
 
-Greetings, *how are you*, good morning and night, thanks, goodbye, compliments, *gg*, laughter and *who are you* are answered **instantly and for free** (no AI call), in English and Arabic, with a few variants each so she never sounds like a parrot. Every line she says is plain text in [`violet/persona.py`](violet/persona.py): edit it freely.
+Greetings (including *assalamu alaykum*), *how are you*, good morning and night, thanks, goodbye, compliments, *gg*, *are you there?* and *who are you* are answered **instantly and for free** (no AI call), in English, French, Arabic and Algerian Darija / Arabizi, with a few variants each and never the same line twice in a row. Short acknowledgements (`saha`, `ok`, `ma3lich`) and laughter (`hhh`, `lol`, 😂) get no reply at all, because a finished conversation should stay finished. Every line she says is plain text in [`violet/persona.py`](violet/persona.py): edit it freely.
 
 ## 🌸 Built for small servers
 
@@ -85,6 +88,7 @@ Greetings, *how are you*, good morning and night, thanks, goodbye, compliments, 
 |---|---|
 | `/letter` · `/letterbox` | write and keep letters |
 | `/look` · `/troubleshoot` | analyse a screenshot, plan a fix |
+| `/explain` | a short explanation with a photo (manga, anime, characters, films, PC parts, phones) |
 | `/remind` · `/gamenight` | reminders and game-night sign-ups |
 | `/memory` | **yours, private**: see, edit or erase what she remembers about you |
 | `/notebook` | **the community's dictionary**: words and slang she was taught |
@@ -96,6 +100,7 @@ Greetings, *how are you*, good morning and night, thanks, goodbye, compliments, 
 |---|---|
 | `/admin` | per action: Moderate Members, Kick, Ban, Manage Messages |
 | `/roles` | Manage Roles |
+| `/setup` | Manage Server: channels, Verified / Unverified roles, health overview |
 | `/verify-setup #channel` | Administrator |
 | `/poll start` · `/giveaway start · reroll` | Manage Messages / Manage Server |
 | `/theme` | Manage Server |
@@ -173,7 +178,7 @@ The design rule that keeps this maintainable: **logic lives in plain modules wit
 python -m unittest discover -s tests -t .
 ```
 
-**438 tests** cover the rules (moderation safety, spam and raid detection, escalation, stores, theme, welcome card, voice keeper, polls, giveaways, birthdays, backups, mood reading, instant replies). They use a small stand-in for discord.py, so they need no install, token or network.
+**464 tests** cover the rules (moderation safety, spam and raid detection, escalation, stores, theme, welcome card, voice keeper, polls, giveaways, birthdays, backups, mood reading, instant replies, conversation closers, provider racing, the bot log, `/explain` search). They use a small stand-in for discord.py, so they need no install, token or network.
 
 **Status:** running on a small community server. The logic is unit-tested; the Discord-facing parts (buttons, forms, menus) are checked by hand using [docs/FIRST-RUN-CHECKLIST.md](docs/FIRST-RUN-CHECKLIST.md), so please run that list on a test server before trusting a change.
 

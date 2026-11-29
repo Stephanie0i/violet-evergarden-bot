@@ -43,14 +43,21 @@ class EverydayLinesTests(unittest.TestCase):
 
 
 class PersonalityTests(unittest.TestCase):
-    def test_she_is_allowed_to_be_lively_but_not_to_lose_her_rules(self):
+    def test_her_character_rules_and_safety_are_in_the_prompt(self):
         prompt = persona.build_chat_prompt()
-        self.assertIn("READING THE PERSON", prompt)
-        for need in ("vent", "good news", "bored", "decision", "distress", "Rudeness"):
-            self.assertIn(need.lower(), prompt.lower(), need)
-        self.assertNotIn("no exclamation marks", prompt.lower())  # the old flat style is gone
-        self.assertIn("local emergency or crisis", prompt)  # and care for people in real trouble stays explicit
-        self.assertIn("Never invent", prompt)
+        for section in ("WHEN SOMEONE IS STRUGGLING", "HUMOUR AND FRICTION", "SOCIAL PRESENCE", "HOW A REAL MEMBER TALKS", "SAFETY"):
+            self.assertIn(section, prompt, section)
+        low = prompt.lower()
+        for need in ("tease", "disagree", "self-harm", "crisis", "vent"):
+            self.assertIn(need, low, need)
+        self.assertIn("ai", low)  # she is honest about being an AI
+
+    def test_conversation_rules_discourage_the_habits_members_disliked(self):
+        prompt = persona.build_chat_prompt(language="Algerian Darija in Arabic script")
+        self.assertIn("End on a statement", prompt)  # no forced closing question
+        self.assertIn("LANGUAGE OF THIS MESSAGE: Algerian Darija", prompt)
+        self.assertIn("ALGERIAN EVERYDAY WORDS", prompt)
+        self.assertNotIn('"curious"', prompt)  # the forced follow-up question field is gone
 
     def test_reading_hint_reaches_the_prompt_only_when_given(self):
         self.assertNotIn("QUICK READ", persona.build_chat_prompt())

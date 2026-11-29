@@ -126,10 +126,10 @@ class InfoTests(RendererBase):
 class AnswerAndLetterTests(RendererBase):
     def test_answer_topic_rules(self):
         data = {"topic": "pc", "headline": "Hot GPU", "answer": "Dust.", "key_points": ["Clean"], "steps": ["Open case"],
-                "caveat": "Varies", "confidence": "high", "curious": "Which GPU?"}
+                "caveat": "Varies", "confidence": "high", "curious": "Which GPU?"}  # a model may still send it; it is never shown
         e = renderers.render_answer(data, "raw", topic_hint=None, avatar_url="https://x/y.png")
         self.assertTrue(e.title.startswith("🖥️"))
-        self.assertIn("*Which GPU?*", e.description)
+        self.assertNotIn("Which GPU?", e.description)  # the forced follow-up question was removed on purpose
         self.assertEqual(e.author.icon_url, "https://x/y.png")
         self.assertTrue(renderers.render_answer(data, "raw", topic_hint="gaming", avatar_url=None).title.startswith("🎮"))
         self.assertTrue(renderers.render_answer(data, "raw", topic_hint="general", avatar_url=None).title.startswith("🖥️"))
@@ -142,7 +142,7 @@ class AnswerAndLetterTests(RendererBase):
         e = renderers.render_letter({"letter": "Dear Sam,\nThank you.", "sign_off": "Yours truly"}, "raw", recipient="Sam", avatar_url=None)
         self.assertTrue(e.description.startswith(">>> Dear Sam"))
         self.assertIn("Yours truly, Violet", e.description)
-        self.assertEqual(e.color, Palette.LILAC)
+        self.assertEqual(int(e.color.value), int(Palette.LILAC))
         self.assertIn("raw words", renderers.render_letter(None, "raw words", recipient="S", avatar_url=None).description)
 
 
@@ -235,8 +235,8 @@ class ErrorEmbedTests(RendererBase):
         self.assertTrue(renderers.throttle_embed("weird-kind", 1).description)
 
     def test_error_embed_colours(self):
-        self.assertEqual(renderers.error_embed("cooldown", secs=3, mins=1).color, Palette.GOLD)
-        self.assertEqual(renderers.error_embed("unavailable").color, Palette.ROSE)
+        self.assertEqual(int(renderers.error_embed("cooldown", secs=3, mins=1).color.value), int(Palette.GOLD))
+        self.assertEqual(int(renderers.error_embed("unavailable").color.value), int(Palette.ROSE))
 
     def test_every_error_key_used_by_classify_exists(self):
         for key in ("needs_attention", "not_configured", "rate_limited", "bad", "unavailable"):

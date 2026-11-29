@@ -9,6 +9,8 @@ Use two accounts: yours (staff) and a plain member.
 - [ ] `/setup-check` runs; every red line is something you really have not set up yet
 - [ ] `/help` opens, including the **Server care** page
 - [ ] `/health` shows ping, uptime and memory
+- [ ] `/setup`: both pages open, the channel pickers save, **Configure verification roles** saves two different roles, **Run health check** answers
+- [ ] With `LOG_CHANNEL_ID` and `MOD_LOG_CHANNEL_ID` set, the bot log shows a *Violet is online* message and `/setup-check` lists both channels
 
 ## Verification and welcome
 - [ ] `/verify-setup #channel` posts the portal; the button opens the three-question form
@@ -36,6 +38,7 @@ Use two accounts: yours (staff) and a plain member.
 - [ ] `/birthday set` for today with a birthday channel configured: one wish appears at the chosen hour
 - [ ] `/backup now` creates a zip; `/backup download` sends it privately
 - [ ] `/letter`, saying "Violet, hello", `/remind` still work
+- [ ] `/explain` with a manga title, a character, a GPU and a phone: one photo and a short explanation each; a nonsense subject gives a clear "nothing found" and an entry in the bot log
 
 ## Voice (optional)
 - [ ] With `VOICE_CHANNEL_ID` set, the bot joins and stays
@@ -50,3 +53,5 @@ Say each of these to her and check the reply fits:
 - [ ] "I'm so tired today"
 - [ ] "which should I buy, A or B?"
 - [ ] something rude, then something sad: the tone must change between them
+- [ ] "assalamu alaykum" is answered "وعليكم السلام"; "saha", "ok" and "hhh" get no reply; "machi m3ak" makes her stop following the conversation
+- [ ] Stop the first AI service (wrong key): a slow or failing provider no longer holds a question for a minute; the failure appears in the bot log

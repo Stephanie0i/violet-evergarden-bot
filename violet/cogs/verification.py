@@ -18,15 +18,15 @@ class VerificationCog(commands.Cog):
         self.bot = bot
 
     async def cog_load(self) -> None:
-        s = self.bot.settings.server
-        if (s.welcome_channel_id or s.unverified_role_id) and not s.members_intent:
-            log.warning("Welcome / quarantine need ENABLE_MEMBERS_INTENT=true (and the Server Members intent in the Developer Portal).")
+        # Per-guild overrides are selected when a member joins; at cog-load time there may be no guild cache yet.
+        if not self.bot.settings.server.members_intent:
+            log.info("Welcome / quarantine require ENABLE_MEMBERS_INTENT=true and the Server Members Intent in the Developer Portal.")
 
     @commands.Cog.listener()
     async def on_member_join(self, member: discord.Member) -> None:
         if member.bot:
             return
-        bot, server = self.bot, self.bot.settings.server
+        bot, server = self.bot, self.bot.server_settings(member.guild.id)
         if bot.settings.guild_id and member.guild.id != bot.settings.guild_id:
             return  # this bot looks after one server
 
@@ -59,7 +59,7 @@ class VerificationCog(commands.Cog):
     @app_commands.guild_only()
     async def verify_setup(self, interaction: discord.Interaction, channel: discord.TextChannel) -> None:
         bot = self.bot
-        if not bot.settings.server.admin_review_channel_id:
+        if not bot.server_settings(interaction.guild.id).admin_review_channel_id:
             await interaction.response.send_message(
                 embed=bot.theme.embed("warning", description="⚠️ Set `ADMIN_REVIEW_CHANNEL_ID` first: that is where staff will read the letters."), ephemeral=True,
             )

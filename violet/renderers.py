@@ -50,9 +50,6 @@ def render_answer(data: dict[str, Any] | None, raw: str, *, topic_hint: str | No
 
     headline = as_str(data.get("headline")) or "A reply, written with care"
     description = _clean(as_str(data["answer"]))
-    curious = as_str(data.get("curious"))
-    if curious:
-        description = f"{description}\n\n*{_clean(truncate(curious, 300))}*"
 
     embed = new_embed(
         title=f"{topic.emoji} {_clean(truncate(headline, 80))}",

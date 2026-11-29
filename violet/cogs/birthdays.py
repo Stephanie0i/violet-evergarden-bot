@@ -40,7 +40,8 @@ class BirthdayCog(commands.Cog):
         if not store.set(interaction.user.id, day, month.value):
             await interaction.response.send_message(embed=theme.embed("danger", description=f"❌ {day} {month.name} is not a real date. Try again?"), ephemeral=True)
             return
-        channel = self.bot.settings.server.birthday_channel_id
+        server = self.bot.server_settings(interaction.guild.id) if interaction.guild else self.bot.settings.server
+        channel = server.birthday_channel_id
         where = f"in <#{channel}>, where everyone can see it" if channel else "in the server (staff have not chosen a birthday channel yet, so I will keep it safe until they do)"
         await interaction.response.send_message(
             embed=theme.embed("success", title="🎂  Written down", description=f"I will wish you a happy birthday on **{pretty(day, month.value)}** {where}.\nI only keep the day and the month. Change it any time with this command, or erase it with `/birthday remove`."),
@@ -82,7 +83,9 @@ class BirthdayCog(commands.Cog):
 
     async def wish(self, now_local: datetime) -> bool:
         """Post today's wishes once, after the chosen hour. Returns whether something was posted."""
-        s = self.bot.settings.server
+        configured_guild_id = self.bot.settings.guild_id
+        guild = self.bot.get_guild(configured_guild_id) if configured_guild_id else (self.bot.guilds[0] if self.bot.guilds else None)
+        s = self.bot.server_settings(guild.id) if guild is not None else self.bot.settings.server
         today = now_local.date()
         if now_local.hour < min(23, s.birthday_hour) or self.bot.birthdays.last_posted == today.isoformat():
             return False

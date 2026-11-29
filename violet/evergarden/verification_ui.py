@@ -59,12 +59,12 @@ class VerifyStart(discord.ui.DynamicItem[discord.ui.Button], template=r"verify_s
 
     async def callback(self, interaction: discord.Interaction) -> None:
         bot: VioletBot = interaction.client  # type: ignore[assignment]
-        role_id = bot.settings.server.verified_role_id
+        role_id = bot.server_settings(interaction.guild.id).verified_role_id if interaction.guild else None
         user = interaction.user
         if role_id and isinstance(user, discord.Member) and user.get_role(role_id):
             await reply(interaction, _notice(bot, "success", "✅ You're already verified — enjoy the server!"))
             return
-        await interaction.response.send_modal(VerificationModal(bot))
+        await interaction.response.send_modal(VerificationModal(bot, interaction.guild.id if interaction.guild else None))
 
     async def on_error(self, interaction: discord.Interaction, error: Exception) -> None:
         log.exception("Error in the verification button", exc_info=error)
@@ -72,9 +72,9 @@ class VerifyStart(discord.ui.DynamicItem[discord.ui.Button], template=r"verify_s
 
 
 class VerificationModal(discord.ui.Modal, title="Community Verification"):
-    def __init__(self, bot: "VioletBot") -> None:
+    def __init__(self, bot: "VioletBot", guild_id: int | None = None) -> None:
         super().__init__()
-        s = bot.settings.server
+        s = bot.server_settings(guild_id) if guild_id else bot.settings.server
         self.reason = discord.ui.TextInput(label=s.verify_q1_label[:45], placeholder=s.verify_q1_placeholder[:100], style=discord.TextStyle.paragraph, required=True, max_length=500)
         self.rules = discord.ui.TextInput(label=s.verify_q2_label[:45], placeholder=s.verify_q2_placeholder[:100], style=discord.TextStyle.short, required=True, max_length=20)
         self.referral = discord.ui.TextInput(label=s.verify_q3_label[:45], placeholder=s.verify_q3_placeholder[:100], style=discord.TextStyle.short, required=False, max_length=100)
@@ -83,7 +83,7 @@ class VerificationModal(discord.ui.Modal, title="Community Verification"):
 
     async def on_submit(self, interaction: discord.Interaction) -> None:
         bot: VioletBot = interaction.client  # type: ignore[assignment]
-        server = bot.settings.server
+        server = bot.server_settings(interaction.guild.id) if interaction.guild else bot.settings.server
         channel = await get_channel(bot, server.admin_review_channel_id)
         if channel is None:
             log.error("The verification review channel (ADMIN_REVIEW_CHANNEL_ID) is missing or not visible to me.")
@@ -154,7 +154,7 @@ class VerifyApprove(_Decision, template=r"verify_approve_(?P<id>\d+)"):
             await interaction.followup.send(embed=_notice(bot, "danger", "❌ That member is no longer in the server."), ephemeral=True)
             return
 
-        server = bot.settings.server
+        server = bot.server_settings(guild.id)
         try:
             if server.verified_role_id and (role := guild.get_role(server.verified_role_id)):
                 await member.add_roles(role, reason=f"Verified by {interaction.user}")

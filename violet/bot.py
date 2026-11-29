@@ -17,10 +17,12 @@ from discord.ext import commands
 
 from .cogs.community import NIGHT_ITEMS
 from .config import Settings
+from .guild_setup import GuildSetupStore
 from .evergarden import engage_ui, roles_ui, verification_ui
 from .evergarden.birthdays import BirthdayStore
 from .evergarden.engage import GiveawayStore, PollStore
 from .evergarden.usage import UsageStats
+from .evergarden.botlog import BotLog
 from .evergarden.modlog import ModLog
 from .evergarden.moderation import Moderation
 from .evergarden.roles import RoleRequests
@@ -31,9 +33,13 @@ from .letters_ui import DYNAMIC_ITEMS
 from .limits import UsageGuard
 from .llm import ProviderChain
 from .lookups import Lookups
+from .visual_search import VisualSearch
 from .memory import ConversationMemory
+from .member_memory import MemberMemoryService
 from .memorybook import MemoryBookService
 from .notebook import NotebookService
+from .dialect_learning import DialectLearningService
+from .dialect_reference import DialectReferenceService
 from .persona import error_line
 from .profiles import ProfileStore
 from .reminders import ReminderService
@@ -52,6 +58,7 @@ EXTENSIONS = (
     "violet.cogs.notebook",
     "violet.cogs.memorybook",
     "violet.cogs.tools",
+    "violet.cogs.visual",
     "violet.cogs.admin",
     "violet.cogs.general",
     # ex-Evergarden: server care
@@ -61,6 +68,7 @@ EXTENSIONS = (
     "violet.cogs.voicekeeper",
     "violet.cogs.theme",
     "violet.cogs.setupcheck",
+    "violet.cogs.setup",
     "violet.cogs.engage",
     "violet.cogs.birthdays",
     "violet.cogs.housekeeping",
@@ -87,6 +95,7 @@ class VioletBot(commands.Bot):
             activity=discord.CustomActivity(name="✒️ Starting up…"),
         )
         self.settings = settings
+        self.guild_setup = GuildSetupStore()
         self.theme = ThemeStore(settings.server, default_status_minutes=settings.status_interval_minutes)
         self.started_at = time.monotonic()
         self.session: aiohttp.ClientSession | None = None
@@ -98,6 +107,10 @@ class VioletBot(commands.Bot):
         """Violet has no prefix commands (the chat cog listens to messages itself). Not calling process_commands
         avoids a 'CommandNotFound' error in the log every time someone writes '@Violet what ...'."""
         return
+
+    def server_settings(self, guild_id: int):
+        """Return environment defaults overlaid with persistent settings for this Discord server."""
+        return self.guild_setup.settings(guild_id, self.settings.server)
 
     # ------------------------------------------------------------------ lifecycle
     async def setup_hook(self) -> None:
@@ -112,8 +125,13 @@ class VioletBot(commands.Bot):
         self.reminders = ReminderService()
         self.gamenights = GameNightService()
         self.notebook = NotebookService()
+        self.dialect_learning = DialectLearningService()
+        self.dialect_reference = DialectReferenceService()
+        self.member_memory = MemberMemoryService()
         self.memorybook = MemoryBookService()
         self.modlog = ModLog(self)
+        self.botlog = BotLog(self)
+        self.botlog.start()
         self.moderation = Moderation(self)
         self.role_requests = RoleRequests(s.server.review_channel_for_roles)
         self.usage = UsageStats()
@@ -121,8 +139,10 @@ class VioletBot(commands.Bot):
         self.polls = PollStore()
         self.giveaways = GiveawayStore()
         lookups = Lookups(self.session, tavily_key=s.tavily_api_key)
+        self.visual_search = VisualSearch(self.session)
         self.responder = Responder(s, chain, self.guard, self.memory, self.runtime, lookups, self.profiles, self.session,
-                                   notebook=self.notebook)
+                                   notebook=self.notebook, dialect_learning=self.dialect_learning, member_memory=self.member_memory,
+                                   dialect_reference=self.dialect_reference)
 
         # Buttons that keep working after a restart (letters, game nights, verification, role requests)
         self.add_dynamic_items(*DYNAMIC_ITEMS, *NIGHT_ITEMS, *verification_ui.DYNAMIC_ITEMS, *roles_ui.DYNAMIC_ITEMS, *engage_ui.DYNAMIC_ITEMS)
@@ -138,6 +158,7 @@ class VioletBot(commands.Bot):
         await self._sync_commands()
 
     async def close(self) -> None:
+        self.botlog.stop()
         for task in list(self._background):
             task.cancel()
         await super().close()
@@ -148,6 +169,9 @@ class VioletBot(commands.Bot):
         if self.user:
             self.responder.avatar_url = self.user.display_avatar.url
         log.info("✒️ %s is online as %s in %d server(s)", self.theme.current.brand_name, self.user, len(self.guilds))
+        if not getattr(self, "_announced", False):
+            self._announced = True
+            await self.botlog.startup(guilds=len(self.guilds), providers=len(self.responder.chain.clients))
         if not self._checked_providers:
             self._checked_providers = True
             task = asyncio.create_task(self._check_providers())
@@ -185,7 +209,8 @@ class VioletBot(commands.Bot):
         if guild:
             self.tree.copy_global_to(guild=guild)  # guild commands appear instantly
         commands_now = self.tree.get_commands(guild=guild)
-        digest = hashlib.sha256(json.dumps([c.to_dict(self.tree) for c in commands_now], sort_keys=True).encode()).hexdigest()
+        digest_payload = {"scope": guild.id if guild else "global", "commands": [c.to_dict(self.tree) for c in commands_now]}
+        digest = hashlib.sha256(json.dumps(digest_payload, sort_keys=True).encode()).hexdigest()
 
         marker = Path(data_dir()) / "commands.sha256"
         previous = marker.read_text().strip() if marker.exists() else ""

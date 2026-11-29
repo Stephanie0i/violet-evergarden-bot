@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import os
 import random
 import time
 from dataclasses import dataclass, field
@@ -23,6 +24,10 @@ BREAKER_THRESHOLD = 5  # consecutive failed requests
 BREAKER_COOLDOWN = 60.0  # seconds
 AUTH_REST = 600.0  # a rejected key is not retried for 10 minutes
 MAX_RETRY_AFTER = 8.0
+# If the first provider has not answered after this many seconds, the next one starts in PARALLEL and the first answer
+# wins. 0 turns racing off (providers are then tried strictly one after another, as before).
+HEDGE_SECONDS = float(os.getenv("LLM_HEDGE_SECONDS", "8") or 0)
+HEDGE_MIN, HEDGE_MAX = 4.0, 15.0
 
 
 class LLMError(Exception):
@@ -292,6 +297,7 @@ class LLMClient:
 @dataclass
 class ChainStats:
     served: dict[str, int] = field(default_factory=dict)
+    hedged: int = 0  # how many times a slow provider was raced against the next one
 
 
 class ProviderChain:
@@ -305,7 +311,9 @@ class ProviderChain:
         sleep=asyncio.sleep,
         clock=time.monotonic,
         clients: list[LLMClient] | None = None,
+        hedge_seconds: float | None = None,
     ) -> None:
+        self.hedge_seconds = HEDGE_SECONDS if hedge_seconds is None else hedge_seconds
         self.clients = clients if clients is not None else [LLMClient(p, session, settings, sleep=sleep, clock=clock) for p in settings.providers]
         self._sem = asyncio.Semaphore(settings.llm_max_concurrent)
         self.stats = ChainStats()
@@ -347,24 +355,78 @@ class ProviderChain:
             raise LLMNotConfigured("no provider with a vision model is configured")
 
         failures: dict[str, LLMError] = {}
+        candidates = []
+        for client in eligible:
+            if client.resting:
+                failures[client.name] = LLMUnavailable("resting after errors")
+            else:
+                candidates.append(client)
         async with self._sem:
-            for index, client in enumerate(eligible):
-                if client.resting:
-                    failures[client.name] = LLMUnavailable("resting after errors")
+            return await self._race(candidates, failures, messages, vision=vision, max_tokens=max_tokens, temperature=temperature)
+
+    # ------------------------------------------------------------------ racing slow providers
+    def _hedge_delay(self, client: LLMClient) -> float:
+        """How long to wait for this provider before also starting the next one: learned from how fast it usually is."""
+        avg = getattr(client, "avg_latency", None)
+        if avg is None:
+            return max(self.hedge_seconds, HEDGE_MIN)
+        return min(max(avg * 2.5, HEDGE_MIN), HEDGE_MAX)
+
+    async def _attempt(self, client: LLMClient, messages, vision: bool, max_tokens, temperature, attempts: int) -> tuple[str, float]:
+        started = time.monotonic()
+        text = await client.chat(messages, vision=vision, max_tokens=max_tokens, temperature=temperature, attempts=attempts)
+        return text, time.monotonic() - started
+
+    async def _race(self, candidates: list[LLMClient], failures: dict[str, LLMError], messages, *, vision: bool, max_tokens, temperature) -> ChatResult:
+        """Start the best provider. If it fails, start the next at once. If it is merely SLOW, start the next one in
+        parallel and use whichever answers first; the loser is cancelled. A slow provider can no longer hold a member
+        for a minute while a healthy one is waiting unused."""
+        if not candidates:
+            raise AllProvidersFailed(failures)
+        pending: dict[asyncio.Future, LLMClient] = {}
+        started = 0
+
+        def start_next() -> None:
+            nonlocal started
+            client = candidates[started]
+            last = started == len(candidates) - 1
+            task = asyncio.ensure_future(self._attempt(client, messages, vision, max_tokens, temperature, 3 if last else 2))
+            pending[task] = client
+            started += 1
+
+        start_next()
+        try:
+            while pending:
+                more = started < len(candidates)
+                wait_for = self._hedge_delay(candidates[started - 1]) if (self.hedge_seconds > 0 and more) else None
+                done, _ = await asyncio.wait(set(pending), timeout=wait_for, return_when=asyncio.FIRST_COMPLETED)
+                if not done:  # nobody has answered yet: race the next provider
+                    self.stats.hedged += 1
+                    log.info("%s is slow; also asking %s", candidates[started - 1].name, candidates[started].name)
+                    start_next()
                     continue
-                last = index == len(eligible) - 1
-                try:
-                    text = await client.chat(
-                        messages, vision=vision, max_tokens=max_tokens, temperature=temperature, attempts=3 if last else 2
-                    )
-                except LLMError as exc:
-                    failures[client.name] = exc
-                    if index < len(eligible) - 1:
-                        log.info("Falling back from %s to the next provider", client.name)
-                    continue
-                self.stats.served[client.name] = self.stats.served.get(client.name, 0) + 1
-                self.last_provider = client.name
-                return ChatResult(text, client.name)
+                for task in done:
+                    client = pending.pop(task)
+                    try:
+                        text, took = task.result()
+                    except LLMError as exc:
+                        failures[client.name] = exc
+                        if started < len(candidates):  # a racer fell out: replace it at once, even if another one is still slow
+                            log.info("Falling back from %s to %s", client.name, candidates[started].name)
+                            start_next()
+                        continue
+                    previous = getattr(client, "avg_latency", None)
+                    client.avg_latency = took if previous is None else 0.7 * previous + 0.3 * took
+                    self.stats.served[client.name] = self.stats.served.get(client.name, 0) + 1
+                    self.last_provider = client.name
+                    return ChatResult(text, client.name)
+                if not pending and started < len(candidates):
+                    start_next()  # every running attempt failed: continue down the list
+        finally:
+            for task in pending:
+                task.cancel()
+            if pending:
+                await asyncio.gather(*pending, return_exceptions=True)
         raise AllProvidersFailed(failures)
 
     # ------------------------------------------------------------------ diagnostics

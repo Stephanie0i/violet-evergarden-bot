@@ -1,4 +1,4 @@
-"""The server-care phrases (automod notices, errors) in the Auto Memory Doll voice. Edit freely: they are plain text."""
+"""Evergarden's phrases (Auto Memory Doll voice). Edit freely: they are plain text."""
 from __future__ import annotations
 
 import random

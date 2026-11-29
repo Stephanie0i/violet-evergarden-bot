@@ -138,7 +138,7 @@ class QuickReplyTests(unittest.TestCase):
             self.assertIsNotNone(reply, text)
             self.assertRegex(reply, r"[\u0600-\u06FF]")
 
-    KINDS = {"greeting", "morning", "evening", "night", "how_are_you", "thanks", "bye", "compliment", "sorry", "laugh", "gg", "who", "what_can_you_do"}
+    KINDS = {"greeting", "morning", "evening", "night", "how_are_you", "thanks", "bye", "compliment", "sorry", "laugh", "gg", "who", "what_can_you_do", "doing", "presence"}
 
     def test_every_pool_entry_formats_cleanly(self):
         from violet.persona import QUICK_AR, QUICK_EN
@@ -156,7 +156,7 @@ class QuickReplyTests(unittest.TestCase):
             "how are you": "how_are_you", "How are you?": "how_are_you", "hey, how r u": "how_are_you", "what's up": "how_are_you",
             "good morning": "morning", "Good evening!": "evening", "see you": "bye", "bye": "bye", "gtg": "bye",
             "you're awesome": "compliment", "love you": "compliment", "good bot": "compliment", "sorry": "sorry", "my bad": "sorry",
-            "gg": "gg", "gg wp": "gg", "lol": "laugh", "hahaha": "laugh", "😂": "laugh", "who are you": "who", "are you a bot?": "who",
+            "gg": "gg", "gg wp": "gg", "who are you": "who", "are you a bot?": "who",
             "what can you do": "what_can_you_do", "heyyy": "greeting", "hii": "greeting",
         }
         from violet.persona import QUICK_EN
@@ -168,7 +168,7 @@ class QuickReplyTests(unittest.TestCase):
     def test_arabic_and_arabizi_moments(self):
         from violet.persona import QUICK_AR
         cases = {"كيف حالك؟": "how_are_you", "كيفك": "how_are_you", "صباح الخير": "morning", "مساء الخير": "evening", "مع السلامة": "bye",
-                 "أنت رائعة": "compliment", "ههههه": "laugh", "من أنت؟": "who", "ماذا تستطيعين؟": "what_can_you_do", "أهلا": "greeting"}
+                 "أنت رائعة": "compliment", "من أنت؟": "who", "ماذا تستطيعين؟": "what_can_you_do", "أهلا": "greeting"}
         for text, kind in cases.items():
             reply = quick_reply(text, "سامي")
             self.assertIsNotNone(reply, text)

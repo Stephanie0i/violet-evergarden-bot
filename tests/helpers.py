@@ -31,6 +31,7 @@ def make_settings(**overrides) -> Settings:
         name_aliases=("Violet", "فيوليت"),
         followup_seconds=150,
         mod_log_channel_id=None,
+        log_channel_id=None,
         providers=(make_provider(),),
         llm_timeout=5.0,
         llm_max_tokens=500,
